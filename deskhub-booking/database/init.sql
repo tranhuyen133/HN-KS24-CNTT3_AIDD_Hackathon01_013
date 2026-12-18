@@ -32,6 +32,17 @@ CREATE TABLE bookings (
   CONSTRAINT fk_bookings_zone FOREIGN KEY (zone_id) REFERENCES zones(id)
 );
 
+CREATE TABLE booking_extensions (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  booking_id BIGINT NOT NULL,
+  old_end_date DATE NOT NULL,
+  new_end_date DATE NOT NULL,
+  extra_days INT NOT NULL,
+  fee INT NOT NULL,
+  extended_on DATE NOT NULL,
+  CONSTRAINT fk_extensions_booking FOREIGN KEY (booking_id) REFERENCES bookings(id)
+);
+
 -- Default system date (DESKHUB_TODAY): 2026-12-15
 
 INSERT INTO zones (id, name, zone_type, seat_count, daily_rate, deposit) VALUES
