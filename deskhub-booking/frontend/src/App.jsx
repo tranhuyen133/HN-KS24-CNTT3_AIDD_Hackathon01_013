@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { checkInBooking, createBooking, fetchBookings, fetchHealth, fetchZones } from "./api/bookingsApi";
+import { checkInBooking, createBooking, extendBooking, fetchBookings, fetchExtensions, fetchHealth, fetchZones } from "./api/bookingsApi";
 
 const INITIAL_FORM = {
   zoneId: "1",
@@ -24,6 +24,9 @@ export default function App() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [filters, setFilters] = useState({ status: "", zoneType: "", q: "" });
   const [banner, setBanner] = useState(null);
+  const [extendingId, setExtendingId] = useState(null);
+  const [extraDaysInput, setExtraDaysInput] = useState("1");
+  const [historyData, setHistoryData] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -59,6 +62,27 @@ export default function App() {
       await checkInBooking(id);
       setBanner({ type: "ok", text: `Đã check-in đơn #${id}` });
       await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleExtend(id) {
+    try {
+      const data = await extendBooking(id, Number(extraDaysInput));
+      setBanner({ type: "ok", text: `Đã gia hạn đơn #${id} (+${extraDaysInput} ngày, phí ${money(data.fee)})` });
+      setExtendingId(null);
+      setExtraDaysInput("1");
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleShowHistory(id) {
+    try {
+      const data = await fetchExtensions(id);
+      setHistoryData({ bookingId: id, extensions: data.extensions || [] });
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
@@ -139,12 +163,60 @@ export default function App() {
                   {booking.status === "RESERVED" && (
                     <button type="button" onClick={() => handleCheckIn(booking.id)}>Check-in</button>
                   )}
+                  {(booking.status === "RESERVED" || booking.status === "ACTIVE") && (
+                    extendingId === booking.id ? (
+                      <span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="10"
+                          style={{ width: "60px" }}
+                          value={extraDaysInput}
+                          onChange={(e) => setExtraDaysInput(e.target.value)}
+                        />
+                        <button type="button" onClick={() => handleExtend(booking.id)}>Xác nhận</button>
+                        <button type="button" onClick={() => setExtendingId(null)}>Huỷ</button>
+                      </span>
+                    ) : (
+                      <button type="button" onClick={() => { setExtendingId(booking.id); setExtraDaysInput("1"); }}>Gia hạn</button>
+                    )
+                  )}
+                  <button type="button" onClick={() => handleShowHistory(booking.id)}>Lịch sử</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {historyData && (
+        <div className="card">
+          <h3>Lịch sử gia hạn đơn #{historyData.bookingId}</h3>
+          {historyData.extensions.length === 0 ? (
+            <p>Chưa có lịch sử gia hạn.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Ngày kết thúc cũ</th><th>Ngày kết thúc mới</th><th>Số ngày</th><th>Phí</th><th>Ngày gia hạn</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historyData.extensions.map((ext) => (
+                  <tr key={ext.id}>
+                    <td>{ext.oldEndDate}</td>
+                    <td>{ext.newEndDate}</td>
+                    <td>{ext.extraDays}</td>
+                    <td>{money(ext.fee)}</td>
+                    <td>{ext.extendedOn}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <button type="button" onClick={() => setHistoryData(null)}>Đóng</button>
+        </div>
+      )}
     </div>
   );
 }
