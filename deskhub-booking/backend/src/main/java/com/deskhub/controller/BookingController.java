@@ -50,4 +50,12 @@ public class BookingController {
   public Map<String, List<BookingExtension>> getExtensions(@PathVariable Long id) {
     return Map.of("extensions", bookingService.getExtensions(id));
   }
+
+  @PostMapping("/{id}/checkout")
+  public Map<String, Booking> checkout(
+      @PathVariable Long id,
+      @RequestBody(required = false) Map<String, Object> body) {
+    Object rawCardReturned = body == null ? null : body.get("cardReturned");
+    return Map.of("booking", bookingService.checkout(id, rawCardReturned));
+  }
 }

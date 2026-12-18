@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { checkInBooking, createBooking, extendBooking, fetchBookings, fetchExtensions, fetchHealth, fetchZones } from "./api/bookingsApi";
+import { checkInBooking, checkoutBooking, createBooking, extendBooking, fetchBookings, fetchExtensions, fetchHealth, fetchMonthlyReport, fetchZones } from "./api/bookingsApi";
 
 const INITIAL_FORM = {
   zoneId: "1",
@@ -27,6 +27,9 @@ export default function App() {
   const [extendingId, setExtendingId] = useState(null);
   const [extraDaysInput, setExtraDaysInput] = useState("1");
   const [historyData, setHistoryData] = useState(null);
+  const [cardReturnedMap, setCardReturnedMap] = useState({});
+  const [reportMonth, setReportMonth] = useState("2026-12");
+  const [report, setReport] = useState(null);
 
   async function refreshList(nextFilters = filters) {
     try {
@@ -83,6 +86,30 @@ export default function App() {
     try {
       const data = await fetchExtensions(id);
       setHistoryData({ bookingId: id, extensions: data.extensions || [] });
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleCheckout(id) {
+    const cardReturned = cardReturnedMap[id] ?? true;
+    try {
+      const data = await checkoutBooking(id, cardReturned);
+      const b = data.booking;
+      setBanner({
+        type: "ok",
+        text: `Đã trả chỗ đơn #${id} (Hoàn cọc: ${money(b.refundAmount)}, Thu thêm: ${money(b.extraCharge)})`,
+      });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
+  async function handleLoadReport() {
+    try {
+      const data = await fetchMonthlyReport(reportMonth);
+      setReport(data);
     } catch (err) {
       setBanner({ type: "err", text: err.message });
     }
@@ -181,6 +208,21 @@ export default function App() {
                       <button type="button" onClick={() => { setExtendingId(booking.id); setExtraDaysInput("1"); }}>Gia hạn</button>
                     )
                   )}
+                  {booking.status === "ACTIVE" && (
+                    <span>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={cardReturnedMap[booking.id] ?? true}
+                          onChange={(e) =>
+                            setCardReturnedMap({ ...cardReturnedMap, [booking.id]: e.target.checked })
+                          }
+                        />
+                        Đã trả thẻ
+                      </label>
+                      <button type="button" onClick={() => handleCheckout(booking.id)}>Trả chỗ</button>
+                    </span>
+                  )}
                   <button type="button" onClick={() => handleShowHistory(booking.id)}>Lịch sử</button>
                 </td>
               </tr>
@@ -217,6 +259,41 @@ export default function App() {
           <button type="button" onClick={() => setHistoryData(null)}>Đóng</button>
         </div>
       )}
+
+      <div className="card">
+        <h3>Báo cáo doanh thu tháng</h3>
+        <div className="filter-row">
+          <input
+            type="month"
+            value={reportMonth}
+            onChange={(e) => setReportMonth(e.target.value)}
+          />
+          <button type="button" onClick={handleLoadReport}>Xem báo cáo</button>
+        </div>
+        {report && (
+          <table>
+            <thead>
+              <tr>
+                <th>Loại khu</th><th>Số đơn</th><th>Doanh thu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {["OPEN", "QUIET", "PRIVATE"].map((type) => (
+                <tr key={type}>
+                  <td>{type}</td>
+                  <td>{report.byZoneType?.[type]?.count ?? 0}</td>
+                  <td>{money(report.byZoneType?.[type]?.revenue ?? 0)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td><strong>Tổng</strong></td>
+                <td><strong>{report.totalCount}</strong></td>
+                <td><strong>{money(report.totalRevenue)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

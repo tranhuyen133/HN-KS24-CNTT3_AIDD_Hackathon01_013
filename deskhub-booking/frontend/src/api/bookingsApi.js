@@ -45,6 +45,21 @@ export async function fetchExtensions(id) {
   return parseResponse(await fetch(`/api/bookings/${id}/extensions`));
 }
 
+export async function checkoutBooking(id, cardReturned) {
+  return parseResponse(
+    await fetch(`/api/bookings/${id}/checkout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cardReturned }),
+    })
+  );
+}
+
+export async function fetchMonthlyReport(month) {
+  const params = new URLSearchParams({ month });
+  return parseResponse(await fetch(`/api/reports/monthly?${params.toString()}`));
+}
+
 export async function createBooking(payload) {
   return parseResponse(
     await fetch("/api/bookings", {
