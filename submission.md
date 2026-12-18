@@ -65,9 +65,9 @@ Ghi các ca: quá hạn 1–3 ngày, quá hạn từ 4 ngày (chạm trần 3 ng
 
 | STT | Đoạn mã lỗi | Hậu quả khi chạy thật (ví dụ bằng dữ liệu mẫu) | Cách sửa đúng |
 |---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+| 1 | `zone.setDailyRate((int) Math.round(zone.getDailyRate() * 0.7));` trong `calculateExtensionFee` | Trong `@Transactional`, Hibernate lưu luôn giá đã giảm 70% vào bảng `zones`. VD: gia hạn đơn `#10` (Open Hall B, giá `100000`) thêm `8` ngày làm `daily_rate` của khu bị đổi vĩnh viễn thành `70000` cho mọi đơn sau. | Không gọi `zone.setDailyRate(...)`; dùng biến cục bộ `int discountedRate = (int) Math.round(zone.getDailyRate() * 0.7);` để tính `fee`. |
+| 2 | `findByCustomerNameAndStatusNot(booking.getCustomerName(), BookingStatus.COMPLETED)` trong `heldDaysOfOtherBookings` | Chỉ loại `COMPLETED` nên tính cả đơn `CANCELLED` vào hạn mức 20 ngày. VD: `Ly Hoang Yen` có `#11` (`RESERVED`, 4 ngày) và `#12` (`CANCELLED`, 12 ngày); gia hạn `#11` thêm `8` ngày (thực tế `4 + 8 = 12 <= 20`) bị tính thành `4 + 12 + 8 = 24 > 20` và báo lỗi `409`. | Chỉ lọc các đơn có trạng thái trong `ACTIVE_STATUSES` (`RESERVED`, `ACTIVE`). |
+| 3 | `heldDaysOfOtherBookings(booking) + lengthOf(booking.getStartDate(), newEndDate)` trong `extendBooking` | `heldDaysOfOtherBookings` không loại trừ chính `booking` đang gia hạn, làm đếm trùng đơn hiện tại 2 lần. VD: `Nguyen Minh Anh` có `#1` (5 ngày) và `#7` (10 ngày); gia hạn `#1` thêm `5` ngày (thực tế `10 + 10 = 20 <= 20`) bị tính thành `(5 + 10) + 10 = 25 > 20` và trả `409`. | Loại trừ `booking.getId()` trong `heldDaysOfOtherBookings` hoặc tính `otherDays + lengthOf(startDate, newEndDate)` với `other.getId() != booking.getId()`. |
 
 ---
 
